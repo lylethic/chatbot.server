@@ -1,0 +1,397 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextIndex"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// NOTE: We're explicitly NOT using Prisma's uuid() default so the server generates uuidv7 IDs
+
+// ============================================
+// 1. USER MANAGEMENT - Quản lý người dùng
+// ============================================
+model User {
+  id           String    @id @db.Char(36)
+  email        String    @unique @db.VarChar(255)
+  username     String    @unique @db.VarChar(100)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  fullName     String?   @map("full_name") @db.VarChar(255)
+  avatar       String?   @db.VarChar(500)
+  language     String    @default("vi-VN") @db.VarChar(10)
+  timezone     String    @default("Asia/Ho_Chi_Minh") @db.VarChar(50)
+  lastLoginAt  DateTime? @map("last_login_at") @db.DateTime
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy    String?   @map("created_by") @db.Char(36)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy    String?   @map("updated_by") @db.Char(36)
+  isActive     Boolean   @default(true) @map("is_active")
+  isDeleted    Boolean   @default(false) @map("is_deleted")
+  roleId       String?   @map("role_id") @db.Char(36)
+  role         Role?     @relation(fields: [roleId], references: [id])
+
+  preferences          UserPreference?
+  conversations        Conversation[]
+  events               Event[]
+  reminders            Reminder[]
+  automations          Automation[]
+  knowledgeBase        KnowledgeBase[]
+  appIntegrations      AppIntegration[]
+  userContexts         UserContext[]
+  createdConversations Conversation[]   @relation("ConversationCreator")
+  createdEvents        Event[]          @relation("EventCreator")
+  createdReminders     Reminder[]       @relation("ReminderCreator")
+  createdAutomations   Automation[]     @relation("AutomationCreator")
+  notifications        Notification[]
+
+  @@index([email])
+  @@index([username])
+  @@index([isActive, isDeleted])
+  @@map("users")
+}
+
+// ============================================
+// 2. USER PREFERENCES - Cài đặt cá nhân hóa
+// ============================================
+model UserPreference {
+  id                  String   @id @db.Char(36)
+  userId              String   @unique @map("user_id") @db.Char(36)
+  voiceId             String   @default("female_01") @map("voice_id") @db.VarChar(50)
+  speechSpeed         Float    @default(1.0) @map("speech_speed") @db.Float
+  micSensitivity      Float    @default(0.8) @map("mic_sensitivity") @db.Float
+  wakeWord            String   @default("hey assistant") @map("wake_word") @db.VarChar(100)
+  theme               String   @default("dark") @db.VarChar(20)
+  notificationEnabled Boolean  @default(true) @map("notification_enabled")
+  autoLaunchOnStartup Boolean  @default(false) @map("auto_launch")
+  privacyMode         Boolean  @default(false) @map("privacy_mode")
+  hotkeyActivate      String?  @map("hotkey_activate") @db.VarChar(50)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy           String?  @map("created_by") @db.Char(36)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy           String?  @map("updated_by") @db.Char(36)
+  isActive            Boolean  @default(true) @map("is_active")
+  isDeleted           Boolean  @default(false) @map("is_deleted")
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_preferences")
+}
+
+// ============================================
+// 3. CONVERSATIONS - Lịch sử hội thoại
+// ============================================
+model Conversation {
+  id            String   @id @db.Char(36)
+  userId        String   @map("user_id") @db.Char(36)
+  sessionId     String   @map("session_id") @db.VarChar(100)
+  userMessage   String   @map("user_message") @db.Text
+  aiResponse    String   @map("ai_response") @db.Text
+  inputType     String   @default("text") @map("input_type") @db.VarChar(20)
+  audioFilePath String?  @map("audio_file_path") @db.VarChar(500)
+  intentName    String?  @map("intent_name") @db.VarChar(100)
+  confidence    Float?   @db.Float
+  entities      Json?    @db.Json
+  actionsTaken  Json?    @map("actions_taken") @db.Json
+  language      String   @default("vi") @db.VarChar(10)
+  sentiment     String?  @db.VarChar(20)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy     String?  @map("created_by") @db.Char(36)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy     String?  @map("updated_by") @db.Char(36)
+  isActive      Boolean  @default(true) @map("is_active")
+  isDeleted     Boolean  @default(false) @map("is_deleted")
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creator       User?    @relation("ConversationCreator", fields: [createdBy], references: [id])
+
+  @@index([userId, sessionId])
+  @@index([intentName])
+  @@index([createdAt])
+  @@index([isActive, isDeleted])
+  @@map("conversations")
+}
+
+// ============================================
+// 4. USER CONTEXT - Ngữ cảnh người dùng
+// ============================================
+model UserContext {
+  id              String   @id @db.Char(36)
+  userId          String   @map("user_id") @db.Char(36)
+  currentApp      String?  @map("current_app") @db.VarChar(255)
+  currentLocation String?  @map("current_location") @db.VarChar(100)
+  workMode        String   @default("normal") @map("work_mode") @db.VarChar(50)
+  activeWindows   Json?    @map("active_windows") @db.Json
+  recentFiles     Json?    @map("recent_files") @db.Json
+  ongoingTasks    Json?    @map("ongoing_tasks") @db.Json
+  lastInteraction DateTime @default(now()) @map("last_interaction") @db.Timestamp(0)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy       String?  @map("created_by") @db.Char(36)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy       String?  @map("updated_by") @db.Char(36)
+  isActive        Boolean  @default(true) @map("is_active")
+  isDeleted       Boolean  @default(false) @map("is_deleted")
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isActive, isDeleted])
+  @@map("user_contexts")
+}
+
+// ============================================
+// 5. EVENTS - Sự kiện lịch
+// ============================================
+model Event {
+  id             String   @id @db.Char(36)
+  userId         String   @map("user_id") @db.Char(36)
+  title          String   @db.VarChar(500)
+  description    String?  @db.Text
+  startTime      DateTime @map("start_time") @db.DateTime
+  endTime        DateTime @map("end_time") @db.DateTime
+  location       String?  @db.VarChar(500)
+  attendees      Json?    @db.Json
+  reminderTime   Json?    @map("reminder_time") @db.Json
+  status         String   @default("upcoming") @db.VarChar(50)
+  isAllDay       Boolean  @default(false) @map("is_all_day")
+  recurrence     String?  @db.VarChar(50)
+  eventCreatedBy String   @default("user") @map("event_created_by") @db.VarChar(50)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy      String?  @map("created_by") @db.Char(36)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy      String?  @map("updated_by") @db.Char(36)
+  isActive       Boolean  @default(true) @map("is_active")
+  isDeleted      Boolean  @default(false) @map("is_deleted")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creator        User?    @relation("EventCreator", fields: [createdBy], references: [id])
+
+  @@index([userId, startTime])
+  @@index([status])
+  @@index([isActive, isDeleted])
+  @@map("events")
+}
+
+// ============================================
+// 6. REMINDERS - Lời nhắc
+// ============================================
+model Reminder {
+  id           String    @id @db.Char(36)
+  userId       String    @map("user_id") @db.Char(36)
+  title        String    @db.VarChar(500)
+  description  String?   @db.Text
+  reminderTime DateTime  @map("reminder_time") @db.DateTime
+  priority     String    @default("medium") @db.VarChar(20)
+  isCompleted  Boolean   @default(false) @map("is_completed")
+  completedAt  DateTime? @map("completed_at") @db.DateTime
+  recurrence   String?   @db.VarChar(50)
+  tags         Json?     @db.Json
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy    String?   @map("created_by") @db.Char(36)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy    String?   @map("updated_by") @db.Char(36)
+  firedAt      DateTime? @map("fired_at") @db.Timestamp(0)
+  isActive     Boolean   @default(true) @map("is_active")
+  isDeleted    Boolean   @default(false) @map("is_deleted")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creator      User?     @relation("ReminderCreator", fields: [createdBy], references: [id])
+
+  @@index([userId, reminderTime])
+  @@index([isCompleted])
+  @@index([isActive, isDeleted])
+  @@map("reminders")
+}
+
+// ============================================
+// 7. AUTOMATIONS - Tự động hóa workflow
+// ============================================
+model Automation {
+  id               String                @id @db.Char(36)
+  userId           String                @map("user_id") @db.Char(36)
+  name             String                @db.VarChar(255)
+  description      String?               @db.Text
+  isEnabled        Boolean               @default(true) @map("is_enabled")
+  triggerType      String                @map("trigger_type") @db.VarChar(50)
+  triggerConfig    Json                  @map("trigger_config") @db.Json
+  actions          Json                  @db.Json
+  conditions       Json?                 @db.Json
+  executionCount   Int                   @default(0) @map("execution_count")
+  lastExecutedAt   DateTime?             @map("last_executed_at") @db.DateTime
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy        String?               @map("created_by") @db.Char(36)
+  updatedAt        DateTime              @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy        String?               @map("updated_by") @db.Char(36)
+  isActive         Boolean               @default(true) @map("is_active")
+  isDeleted        Boolean               @default(false) @map("is_deleted")
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creator          User?                 @relation("AutomationCreator", fields: [createdBy], references: [id])
+  executionHistory AutomationExecution[]
+
+  @@index([userId, isEnabled])
+  @@index([isActive, isDeleted])
+  @@map("automations")
+}
+
+// ============================================
+// 8. AUTOMATION EXECUTION - Lịch sử chạy automation
+// ============================================
+model AutomationExecution {
+  id              String     @id @db.Char(36)
+  automationId    String     @map("automation_id") @db.Char(36)
+  status          String     @db.VarChar(50)
+  executedAt      DateTime   @default(now()) @map("executed_at") @db.Timestamp(0)
+  duration        Int?       @db.Int
+  errorMessage    String?    @map("error_message") @db.Text
+  actionsExecuted Json?      @map("actions_executed") @db.Json
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy       String?    @map("created_by") @db.Char(36)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy       String?    @map("updated_by") @db.Char(36)
+  isActive        Boolean    @default(true) @map("is_active")
+  isDeleted       Boolean    @default(false) @map("is_deleted")
+  automation      Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+
+  @@index([automationId, executedAt])
+  @@index([isActive, isDeleted])
+  @@map("automation_executions")
+}
+
+// ============================================
+// 9. KNOWLEDGE BASE - Cơ sở tri thức cục bộ
+// ============================================
+model KnowledgeBase {
+  id             String    @id @db.Char(36)
+  userId         String    @map("user_id") @db.Char(36)
+  type           String    @db.VarChar(50)
+  title          String    @db.VarChar(500)
+  content        String    @db.LongText
+  summary        String?   @db.Text
+  tags           Json?     @db.Json
+  embedding      Json?     @db.Json
+  source         String?   @db.VarChar(1000)
+  language       String    @default("vi") @db.VarChar(10)
+  isIndexed      Boolean   @default(false) @map("is_indexed")
+  accessCount    Int       @default(0) @map("access_count")
+  lastAccessedAt DateTime? @map("last_accessed_at") @db.DateTime
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy      String?   @map("created_by") @db.Char(36)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy      String?   @map("updated_by") @db.Char(36)
+  isActive       Boolean   @default(true) @map("is_active")
+  isDeleted      Boolean   @default(false) @map("is_deleted")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([isActive, isDeleted])
+  @@fulltext([title, content])
+  @@map("knowledge_base")
+}
+
+// ============================================
+// 10. APP INTEGRATIONS - Tích hợp ứng dụng
+// ============================================
+model AppIntegration {
+  id           String    @id @db.Char(36)
+  userId       String    @map("user_id") @db.Char(36)
+  appName      String    @map("app_name") @db.VarChar(100)
+  status       String    @default("connected") @db.VarChar(50)
+  apiKey       String?   @map("api_key") @db.Text
+  refreshToken String?   @map("refresh_token") @db.Text
+  permissions  Json      @db.Json
+  shortcuts    Json?     @db.Json
+  usageCount   Int       @default(0) @map("usage_count")
+  lastUsedAt   DateTime? @map("last_used_at") @db.DateTime
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy    String?   @map("created_by") @db.Char(36)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy    String?   @map("updated_by") @db.Char(36)
+  isActive     Boolean   @default(true) @map("is_active")
+  isDeleted    Boolean   @default(false) @map("is_deleted")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, appName])
+  @@index([isActive, isDeleted])
+  @@map("app_integrations")
+}
+
+// ============================================
+// 11. ANALYTICS - Thống kê sử dụng
+// ============================================
+model Analytics {
+  id                String   @id @db.Char(36)
+  userId            String   @map("user_id") @db.Char(36)
+  date              DateTime @db.Date
+  totalInteractions Int      @default(0) @map("total_interactions")
+  voiceCommands     Int      @default(0) @map("voice_commands")
+  textCommands      Int      @default(0) @map("text_commands")
+  successRate       Float    @default(0) @map("success_rate") @db.Float
+  avgResponseTime   Float    @default(0) @map("avg_response_time") @db.Float
+  mostUsedFeatures  Json?    @map("most_used_features") @db.Json
+  errorCount        Int      @default(0) @map("error_count")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy         String?  @map("created_by") @db.Char(36)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy         String?  @map("updated_by") @db.Char(36)
+  isActive          Boolean  @default(true) @map("is_active")
+  isDeleted         Boolean  @default(false) @map("is_deleted")
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@index([isActive, isDeleted])
+  @@map("analytics")
+}
+
+// ============================================
+// 12. SYSTEM LOGS - Log lỗi hệ thống
+// ============================================
+model SystemLog {
+  id         String   @id @db.Char(36)
+  level      String   @db.VarChar(20)
+  message    String   @db.Text
+  module     String?  @db.VarChar(100)
+  stackTrace String?  @map("stack_trace") @db.Text
+  metadata   Json?    @db.Json
+  userId     String?  @map("user_id") @db.Char(36)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  createdBy  String?  @map("created_by") @db.Char(36)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  updatedBy  String?  @map("updated_by") @db.Char(36)
+  isActive   Boolean  @default(true) @map("is_active")
+  isDeleted  Boolean  @default(false) @map("is_deleted")
+
+  @@index([level, createdAt])
+  @@index([userId])
+  @@index([isActive, isDeleted])
+  @@map("system_logs")
+}
+
+// ============================================
+// 13. NOTIFICATIONS - Lưu các thông báo đã gửi
+// ============================================
+model Notification {
+  id        String   @id @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
+  type      String   @db.VarChar(100)
+  data      Json?
+  isRead    Boolean  @default(false) @map("is_read")
+  isDeleted Boolean  @default(false) @map("is_deleted")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+// ============================================
+// 14. ROLES - Role definitions
+// ============================================
+model Role {
+  id          String   @id @db.Char(36)
+  name        String   @unique @db.VarChar(50)
+  description String?  @db.VarChar(255)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamp(0)
+  users       User[]
+
+  @@map("roles")
+}

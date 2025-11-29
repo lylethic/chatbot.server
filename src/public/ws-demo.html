@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Realtime Demo - Chatbot</title>
+    <script src="https://cdn.socket.io/4.7.0/socket.io.min.js"></script>
+  </head>
+  <body>
+    <h1>Realtime Demo</h1>
+    <label>JWT Token: <input id="token" style="width: 70%" /></label>
+    <br />
+    <label>User ID: <input id="userId" style="width: 70%" /></label>
+    <br />
+    <button id="connect">Connect</button>
+    <button id="disconnect">Disconnect</button>
+    <pre id="log"></pre>
+
+    <script>
+      let socket;
+      const log = (msg) => {
+        document.getElementById('log').textContent += `${msg}\n`;
+      };
+
+      document.getElementById('connect').addEventListener('click', () => {
+        const token = document.getElementById('token').value;
+        const userId = document.getElementById('userId').value;
+        socket = io(window.location.origin, { path: '/ws', auth: { token } });
+
+        socket.on('connect', () => log('Connected: ' + socket.id));
+        socket.on('disconnect', () => log('Disconnected'));
+
+        socket.on('notification:reminder.created', (payload) => {
+          log('[reminder.created] ' + JSON.stringify(payload));
+        });
+
+        socket.on('reminder:created', (payload) => {
+          log('[reminder:created] ' + JSON.stringify(payload));
+        });
+
+        socket.on('reminder:fired', (payload) => {
+          log('[reminder:fired] ' + JSON.stringify(payload));
+        });
+
+        // join user room for direct notifications (optional)
+        if (userId) {
+          socket.emit('joinConversation', userId);
+        }
+      });
+
+      document.getElementById('disconnect').addEventListener('click', () => {
+        if (socket) {
+          socket.disconnect();
+          log('Disconnected');
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -41,7 +41,8 @@ npm run prisma:seed
 5. Run in dev mode:
 
 ```powershell
-npm run dev
+pnpm run openapi:auto
+pnpm run dev:auto
 ```
 
 6. Swagger docs: http://localhost:4000/api-docs

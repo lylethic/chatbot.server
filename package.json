@@ -12,7 +12,9 @@
     "postinstall": "prisma generate",
     "prisma:studio": "prisma studio",
     "prisma:seed": "ts-node prisma/seed.ts",
-    "test": "jest --runInBand --detectOpenHandles --forceExit"
+    "test": "jest --runInBand --detectOpenHandles --forceExit",
+    "openapi:auto": "ts-node src/scripts/generate-openapi.ts --auto",
+    "dev:auto": "npm run openapi:auto && npm run dev"
   },
   "keywords": [
     "ai",

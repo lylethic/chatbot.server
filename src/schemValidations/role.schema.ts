@@ -30,21 +30,27 @@ export type UpdateRoleInputType = z.TypeOf<typeof UpdateRoleInputSchema>;
  * Query roles input schema
  */
 export const QueryRolesInputSchema = z.object({
+  // Pagination
   limit: z
     .string()
     .optional()
     .transform((val) => (val ? parseInt(val, 10) : 20)),
   orderBy: z.string().optional(),
-  name: z.string().optional(),
-  isActive: z
-    .string()
-    .optional()
-    .transform((val) => val === 'true'),
   // Cursor-based pagination using UUIDv7 - pass `after` to fetch items after this id (forward), or `before` for backwards
   after: z.string().optional(),
   before: z.string().optional(),
-  // alias to `after`
-  cursor: z.string().optional(),
+  cursor: z.string().optional(), // alias to `after`
+
+  // Filter fields
+  name: z.string().optional(),
+  description: z.string().optional(),
+  isActive: z
+    .string()
+    .optional()
+    .transform((val) => (val !== undefined ? val === 'true' : undefined)),
+
+  // Generic search across all string fields
+  q: z.string().optional(),
 });
 
 export type QueryRolesInputType = z.TypeOf<typeof QueryRolesInputSchema>;

@@ -13,100 +13,7 @@ import {
   sendPaginated,
   sendServerError,
 } from '../utils/response';
-// Legacy alias kept for ease of use in other modules
-import { RoleListQuerySchema } from '../schemValidations/role.schema';
 
-/**
- * @openapi
- * /api/roles:
- *   post:
- *     summary: Create a role
- *     tags:
- *       - Roles
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               name:
- *                 type: string
- *               description:
- *                 type: string
- *                isActive:
- *                 type: boolean
- *     responses:
- *       201:
- *         description: Role created
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 data:
- *                   type: object
- *                   properties:
- *                     id:
- *                       type: string
- *                     name:
- *                       type: string
- *                     description:
- *                       type: string
- *                 message:
- *                   type: string
- * @param req
- * @param res
- * @returns
- */
-/**
- * @openapi
- * /api/roles:
- *   post:
- *     summary: Create a role
- *     tags:
- *       - Roles
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name]
- *             properties:
- *               name:
- *                 type: string
- *                 description: Role name
- *               description:
- *                 type: string
- *                 description: Description
- *               isActive:
- *                 type: boolean
- *                 description: Whether the role is active
- *     responses:
- *       201:
- *         description: Role created
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 httpStatus:
- *                   type: integer
- *                 message:
- *                   type: string
- *                 message_en:
- *                   type: string
- *                 data:
- *                   type: object
- *                   properties:
- *                     id:
- *                       type: string
- *                     name:
- *                       type: string
- *                     description:
- *                       type: string
- */
 export const createRoleAsync = async (req: Request, res: Response) => {
   try {
     const validated = CreateRoleInputSchema.parse(req.body);
@@ -129,117 +36,12 @@ export const createRoleAsync = async (req: Request, res: Response) => {
   }
 };
 
-/**
- * @openapi
- * /api/roles:
- *   get:
- *     summary: List roles
- *     tags:
- *       - Roles
- *     parameters:
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *       - in: query
- *         name: pageSize
- *         schema:
- *           type: integer
- *       - in: query
- *         name: after
- *         schema:
- *           type: string
- *         description: Cursor (id) to fetch items after this id (use with UUIDv7 for keyset pagination)
- *       - in: query
- *         name: before
- *         schema:
- *           type: string
- *         description: Cursor (id) to fetch items before this id (backward keyset pagination)
- *     responses:
- *       200:
- *         description: List of roles
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 data:
- *                   type: array
- *                   items:
- *                     type: object
- *                 total:
- *                   type: integer
- * @param req
- * @param res
- * @returns
- */
-/**
- * @openapi
- * /api/roles:
- *   get:
- *     summary: List roles
- *     tags:
- *       - Roles
- *     parameters:
- *       - in: query
- *         name: page
- *         schema:
- *           type: integer
- *       - in: query
- *         name: pageSize
- *         schema:
- *           type: integer
- *       - in: query
- *         name: name
- *         schema:
- *           type: string
- *       - in: query
- *         name: orderBy
- *         schema:
- *           type: string
- *       - in: query
- *         name: isActive
- *         schema:
- *           type: boolean
- *     responses:
- *       200:
- *         description: List of roles
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 httpStatus:
- *                   type: integer
- *                 message:
- *                   type: string
- *                 message_en:
- *                   type: string
- *                 data:
- *                   type: object
- *                   properties:
- *                     collection:
- *                       type: array
- *                       items:
- *                         type: object
- *                         properties:
- *                           id:
- *                             type: string
- *                           name:
- *                             type: string
- *                           description:
- *                             type: string
- *                     total:
- *                       type: integer
- *                     page:
- *                       type: integer
- *                     pageSize:
- *                       type: integer
- */
 export const getRolesAsync = async (req: Request, res: Response) => {
   try {
     const validated = QueryRolesInputSchema.parse(req.query);
     const result = await provider.getRoles(validated);
+    console.log(result);
+
     const collection = result;
     const nextCursor =
       collection && collection.length
@@ -267,34 +69,6 @@ export const getRolesAsync = async (req: Request, res: Response) => {
   }
 };
 
-/**
- * @openapi
- * /api/roles/{id}:
- *   put:
- *     summary: Update role by id
- *     tags:
- *       - Roles
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
-    return sendPaginated(
-      res,
-       result,
-      result.total,
-      'Lấy danh sách vai trò thành công',
-      'Roles fetched',
-      200,
-      nextCursor,
-      prevCursor
-    );
- *                 type: boolean
- *     responses:
- *       200:
- *         description: Updated role
- */
 export const updateRoleAsync = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
@@ -315,23 +89,6 @@ export const updateRoleAsync = async (req: Request, res: Response) => {
   }
 };
 
-/**
- * @openapi
- * /api/roles/{id}:
- *   get:
- *     summary: Get a role by id
- *     tags:
- *       - Roles
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Role object
- */
 export const getRoleByIdAsync = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
@@ -348,23 +105,6 @@ export const getRoleByIdAsync = async (req: Request, res: Response) => {
   }
 };
 
-/**
- * @openapi
- * /api/roles/{id}:
- *   delete:
- *     summary: Delete a role by id
- *     tags:
- *       - Roles
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       200:
- *         description: Role deleted
- */
 export const deleteRoleAsync = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;

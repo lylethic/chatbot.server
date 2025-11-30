@@ -24,19 +24,15 @@ export async function getRoles(query: any) {
     'createdAt',
   ]);
   const whereBase = { ...(args.where || {}) } as any;
-  // Support cursor-based keyset pagination when `after`/`before` or `cursor` set
   const idPagination = buildIdKeysetPagination(query, 'id', 'asc');
+
   if (query.after || query.before || query.cursor) {
     const where = { ...whereBase, ...(idPagination.where || {}) } as any;
-    const [collection, total] = await Promise.all([
-      prisma.role.findMany({
-        where,
-        take: idPagination.take,
-        orderBy: idPagination.orderBy as any,
-      }),
-      // Total should be computed for the filtered set without keyset cursor constraints
-      prisma.role.count({ where: whereBase }),
-    ]);
+    const collection = await prisma.role.findMany({
+      where,
+      take: idPagination.take,
+      orderBy: idPagination.orderBy as any,
+    });
     return collection;
   }
 

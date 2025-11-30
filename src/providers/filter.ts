@@ -22,19 +22,42 @@ export function buildWhereFromQuery(query: any, allowedFields: string[] = []) {
       ...(where.createdAt || {}),
       lte: new Date(String(query.endDate)),
     };
+
+  // String fields: support exact match (field=value) or partial match (field__contains=value)
+  // NOTE: MySQL doesn't support `mode: 'insensitive'`, but MySQL's LIKE is case-insensitive by default
+  // for non-binary string columns with case-insensitive collation (utf8mb4_unicode_ci)
+  const stringFields = allowedFields.filter(
+    (f) =>
+      f !== 'userId' &&
+      f !== 'createdAt' &&
+      f !== 'isDeleted' &&
+      f !== 'isActive'
+  );
+
+  for (const field of stringFields) {
+    // Partial match (contains): ?name=admin
+    if (query[field] !== undefined) {
+      where[field] = { contains: String(query[field]) };
+    }
+    // Explicit contains: ?name__contains=admin
+    if (query[`${field}__contains`] !== undefined) {
+      where[field] = { contains: String(query[`${field}__contains`]) };
+    }
+    // Exact match: ?name__exact=Admin
+    if (query[`${field}__exact`] !== undefined) {
+      where[field] = String(query[`${field}__exact`]);
+    }
+  }
+
+  // Generic `q` search - only apply if no specific field filters are set
   if (query.q) {
-    // generic fulltext/contains search
     const q = String(query.q);
-    // For simple `q` search: create OR on common string/text fields
-    where.OR = allowedFields
-      .filter(
-        (f) =>
-          f !== 'userId' &&
-          f !== 'createdAt' &&
-          f !== 'isDeleted' &&
-          f !== 'isActive'
-      )
-      .map((f) => ({ [f]: { contains: q, mode: 'insensitive' } }));
+    const orConditions = stringFields.map((f) => ({
+      [f]: { contains: q },
+    }));
+    if (orConditions.length > 0) {
+      where.OR = orConditions;
+    }
   }
   return where;
 }
